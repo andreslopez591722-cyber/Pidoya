@@ -1,0 +1,423 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>PidoYa — Admin</title>
+<link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;600;700;800&family=DM+Sans:wght@300;400;500;600&display=swap" rel="stylesheet"/>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<style>
+*{margin:0;padding:0;box-sizing:border-box;}
+:root{--brand:#FF3B30;--dark:#0A0A0F;--surface:#13131A;--card:#1C1C26;--border:rgba(255,255,255,.07);--text:#F2F2F7;--muted:#8E8E9A;--green:#30D158;}
+body{background:var(--dark);color:var(--text);font-family:'DM Sans',sans-serif;min-height:100vh;}
+.login-screen{display:flex;align-items:center;justify-content:center;min-height:100vh;padding:20px;}
+.login-box{background:var(--surface);border:1px solid var(--border);border-radius:24px;padding:40px 32px;width:100%;max-width:380px;text-align:center;}
+.login-logo{font-family:'Syne',sans-serif;font-weight:800;font-size:2.2rem;background:linear-gradient(135deg,#FF3B30,#FF6B35);-webkit-background-clip:text;-webkit-text-fill-color:transparent;margin-bottom:6px;}
+.login-sub{color:var(--muted);font-size:.9rem;margin-bottom:30px;}
+.login-input{width:100%;background:var(--card);border:1px solid var(--border);border-radius:12px;padding:14px 16px;color:var(--text);font-family:'DM Sans',sans-serif;font-size:1rem;outline:none;margin-bottom:12px;}
+.login-btn{width:100%;background:var(--brand);color:#fff;border:none;border-radius:12px;padding:14px;font-family:'Syne',sans-serif;font-weight:700;font-size:1rem;cursor:pointer;}
+.login-err{color:var(--brand);font-size:.85rem;margin-top:10px;}
+.admin{display:none;}
+.admin.show{display:block;}
+.topbar{background:var(--surface);border-bottom:1px solid var(--border);padding:14px 20px;display:flex;align-items:center;justify-content:space-between;position:sticky;top:0;z-index:50;}
+.topbar-logo{font-family:'Syne',sans-serif;font-weight:800;font-size:1.3rem;}
+.topbar-logo span{color:var(--brand);}
+.logout-btn{background:transparent;border:1px solid var(--border);color:var(--muted);border-radius:8px;padding:6px 14px;font-family:'DM Sans',sans-serif;cursor:pointer;font-size:.85rem;}
+.tabs{display:flex;border-bottom:1px solid var(--border);background:var(--surface);padding:0 20px;overflow-x:auto;}
+.tabs::-webkit-scrollbar{display:none;}
+.tab{padding:14px 16px;font-family:'DM Sans',sans-serif;font-weight:500;font-size:.88rem;color:var(--muted);cursor:pointer;border-bottom:2px solid transparent;white-space:nowrap;}
+.tab.on{color:var(--text);border-bottom-color:var(--brand);}
+.content{max-width:900px;margin:0 auto;padding:24px 20px;}
+.sec-header{display:flex;align-items:center;justify-content:space-between;margin-bottom:20px;}
+.sec-title{font-family:'Syne',sans-serif;font-size:1.2rem;font-weight:700;}
+.btn-primary{background:var(--brand);color:#fff;border:none;border-radius:10px;padding:10px 20px;font-family:'DM Sans',sans-serif;font-weight:600;font-size:.9rem;cursor:pointer;}
+.btn-secondary{background:transparent;color:var(--muted);border:1px solid var(--border);border-radius:10px;padding:8px 16px;font-family:'DM Sans',sans-serif;font-size:.85rem;cursor:pointer;}
+.btn-danger{background:rgba(255,59,48,.1);color:var(--brand);border:1px solid rgba(255,59,48,.3);border-radius:8px;padding:6px 14px;font-size:.8rem;cursor:pointer;font-family:'DM Sans',sans-serif;}
+.btn-sm{border-radius:8px;padding:6px 14px;font-size:.8rem;cursor:pointer;font-family:'DM Sans',sans-serif;font-weight:500;}
+.btn-edit{background:rgba(255,255,255,.07);color:var(--text);border:1px solid var(--border);}
+.item-card{background:var(--card);border:1px solid var(--border);border-radius:16px;padding:16px;margin-bottom:12px;}
+.item-card-header{display:flex;align-items:center;justify-content:space-between;margin-bottom:10px;}
+.item-card-name{font-family:'Syne',sans-serif;font-weight:700;font-size:1rem;}
+.item-card-sub{color:var(--muted);font-size:.82rem;margin-top:2px;}
+.toggle-switch{position:relative;display:inline-block;width:44px;height:24px;}
+.toggle-switch input{opacity:0;width:0;height:0;}
+.slider{position:absolute;cursor:pointer;inset:0;background:rgba(255,255,255,.1);border-radius:50px;transition:.3s;}
+.slider:before{content:'';position:absolute;height:18px;width:18px;left:3px;bottom:3px;background:#fff;border-radius:50%;transition:.3s;}
+input:checked+.slider{background:var(--green);}
+input:checked+.slider:before{transform:translateX(20px);}
+.form-overlay{position:fixed;inset:0;background:rgba(0,0,0,.7);z-index:200;display:flex;align-items:center;justify-content:center;padding:20px;opacity:0;pointer-events:none;transition:opacity .3s;}
+.form-overlay.open{opacity:1;pointer-events:all;}
+.form-modal{background:var(--surface);border-radius:20px;padding:28px;width:100%;max-width:500px;max-height:85vh;overflow-y:auto;}
+.form-title{font-family:'Syne',sans-serif;font-size:1.1rem;font-weight:700;margin-bottom:20px;}
+.form-group{margin-bottom:14px;}
+.form-label{display:block;font-size:.82rem;color:var(--muted);margin-bottom:6px;font-weight:500;}
+.form-input,.form-textarea{width:100%;background:var(--card);border:1px solid var(--border);border-radius:10px;padding:12px 14px;color:var(--text);font-family:'DM Sans',sans-serif;font-size:.95rem;outline:none;transition:border .2s;}
+.form-input:focus,.form-textarea:focus{border-color:rgba(255,59,48,.5);}
+.form-textarea{resize:vertical;min-height:80px;}
+.form-actions{display:flex;gap:10px;margin-top:20px;}
+.form-actions .btn-primary{flex:1;}
+.stats-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:12px;margin-bottom:24px;}
+.stat-card{background:var(--card);border:1px solid var(--border);border-radius:16px;padding:16px;}
+.stat-num{font-family:'Syne',sans-serif;font-size:1.8rem;font-weight:800;margin-bottom:4px;}
+.stat-label{color:var(--muted);font-size:.82rem;}
+.prod-list{padding:6px 0;}
+.prod-item{display:flex;align-items:center;gap:10px;padding:10px 0;border-bottom:1px solid var(--border);}
+.prod-item:last-child{border-bottom:none;}
+.prod-emoji{font-size:1.8rem;width:40px;text-align:center;}
+.prod-item-info{flex:1;}
+.prod-item-name{font-weight:600;font-size:.9rem;}
+.prod-item-price{color:var(--brand);font-size:.85rem;font-weight:600;}
+.domi-card{background:var(--card);border:1px solid var(--border);border-radius:16px;padding:16px;margin-bottom:10px;display:flex;align-items:center;justify-content:space-between;}
+.domi-info .name{font-weight:600;font-size:.95rem;}
+.domi-info .num{color:var(--muted);font-size:.82rem;margin-top:2px;}
+.toast{position:fixed;bottom:30px;left:50%;transform:translateX(-50%) translateY(20px);background:var(--green);color:#fff;padding:12px 20px;border-radius:50px;font-weight:600;font-size:.88rem;opacity:0;transition:all .3s;z-index:999;}
+.toast.show{opacity:1;transform:translateX(-50%) translateY(0);}
+.platform-link{background:var(--card);border:1px solid var(--border);border-radius:12px;padding:14px 16px;display:flex;align-items:center;justify-content:space-between;margin-bottom:20px;flex-wrap:wrap;gap:10px;}
+.platform-link .url{font-size:.85rem;color:var(--brand);word-break:break-all;}
+.copy-btn{background:var(--brand);color:#fff;border:none;border-radius:8px;padding:8px 14px;font-size:.8rem;cursor:pointer;white-space:nowrap;}
+.loading{text-align:center;padding:40px;color:var(--muted);}
+</style>
+</head>
+<body>
+
+<div id="loginScreen" class="login-screen">
+  <div class="login-box">
+    <div class="login-logo">PidoYa</div>
+    <div class="login-sub">Panel de Administración</div>
+    <input class="login-input" id="loginUser" type="text" placeholder="Usuario"/>
+    <input class="login-input" id="loginPass" type="password" placeholder="Contraseña"/>
+    <button class="login-btn" onclick="doLogin()">Entrar →</button>
+    <div class="login-err" id="loginErr"></div>
+  </div>
+</div>
+
+<div id="adminPanel" class="admin">
+  <div class="topbar">
+    <div class="topbar-logo">Pido<span>Ya</span> Admin</div>
+    <button class="logout-btn" onclick="logout()">Salir</button>
+  </div>
+  <div class="tabs" id="tabs">
+    <div class="tab on" data-tab="dashboard">📊 Dashboard</div>
+    <div class="tab" data-tab="restaurants">🍽️ Restaurantes</div>
+    <div class="tab" data-tab="domis">🛵 Domiciliarios</div>
+  </div>
+  <div class="content">
+    <div id="tab-dashboard">
+      <div class="stats-grid">
+        <div class="stat-card"><div class="stat-num" id="statRests">—</div><div class="stat-label">Restaurantes activos</div></div>
+        <div class="stat-card"><div class="stat-num" id="statProds">—</div><div class="stat-label">Productos</div></div>
+        <div class="stat-card"><div class="stat-num" id="statDomis">—</div><div class="stat-label">Domiciliarios</div></div>
+        <div class="stat-card"><div class="stat-num">🟢</div><div class="stat-label">Plataforma activa</div></div>
+      </div>
+      <div class="sec-title" style="margin-bottom:12px;">🔗 Link para clientes</div>
+      <div class="platform-link">
+        <span class="url" id="platformUrl"></span>
+        <button class="copy-btn" onclick="copyLink()">Copiar</button>
+      </div>
+      <button class="btn-primary" onclick="shareWa()" style="width:100%;">📱 Compartir por WhatsApp</button>
+    </div>
+
+    <div id="tab-restaurants" style="display:none;">
+      <div class="sec-header">
+        <div class="sec-title">Restaurantes</div>
+        <button class="btn-primary" onclick="openRestForm()">+ Agregar</button>
+      </div>
+      <div id="restList"><div class="loading">Cargando…</div></div>
+    </div>
+
+    <div id="tab-domis" style="display:none;">
+      <div class="sec-header">
+        <div class="sec-title">Domiciliarios</div>
+        <button class="btn-primary" onclick="openDomiForm()">+ Agregar</button>
+      </div>
+      <div id="domiList"><div class="loading">Cargando…</div></div>
+    </div>
+  </div>
+</div>
+
+<!-- RESTAURANT FORM -->
+<div class="form-overlay" id="restFormOverlay">
+  <div class="form-modal">
+    <div class="form-title" id="restFormTitle">Agregar restaurante</div>
+    <input type="hidden" id="restId"/>
+    <div class="form-group"><label class="form-label">Nombre *</label><input class="form-input" id="restName" placeholder="Ej: Zona Break"/></div>
+    <div class="form-group"><label class="form-label">Tipo de comida</label><input class="form-input" id="restType" placeholder="Ej: Hamburguesas"/></div>
+    <div class="form-group"><label class="form-label">Emoji</label><input class="form-input" id="restEmoji" placeholder="Ej: 🍔"/></div>
+    <div class="form-group"><label class="form-label">Descripción</label><textarea class="form-textarea" id="restDesc" placeholder="Descripción del restaurante…"></textarea></div>
+    <div class="form-group"><label class="form-label">Tiempo de entrega</label><input class="form-input" id="restTime" placeholder="Ej: 25-35 min"/></div>
+    <div class="form-group"><label class="form-label">📲 WhatsApp del restaurante (para pedidos del cliente)</label><input class="form-input" id="restWa" placeholder="573001234567"/></div>
+    <div class="form-group"><label class="form-label">📞 Tu contacto directo con el restaurante (WhatsApp)</label><input class="form-input" id="restContact" placeholder="573001234567"/></div>
+    <div class="form-group"><label class="form-label">🔗 Link del menú del restaurante (opcional)</label><input class="form-input" id="restMenuLink" placeholder="https://zonabreak.com/menu"/></div>
+    <div class="form-group"><label class="form-label"><input type="checkbox" id="restFeatured" style="margin-right:8px;"/>Restaurante destacado ⭐</label></div>
+    <div class="form-actions">
+      <button class="btn-secondary" onclick="closeRestForm()">Cancelar</button>
+      <button class="btn-primary" onclick="saveRestaurant()">Guardar</button>
+    </div>
+  </div>
+</div>
+
+<!-- PRODUCT FORM -->
+<div class="form-overlay" id="prodFormOverlay">
+  <div class="form-modal">
+    <div class="form-title">Agregar producto</div>
+    <input type="hidden" id="prodRestId"/>
+    <input type="hidden" id="prodId"/>
+    <div class="form-group"><label class="form-label">Nombre *</label><input class="form-input" id="prodName" placeholder="Ej: Burger Clásica"/></div>
+    <div class="form-group"><label class="form-label">Descripción</label><textarea class="form-textarea" id="prodDesc" placeholder="Ingredientes…"></textarea></div>
+    <div class="form-group"><label class="form-label">Precio (pesos) *</label><input class="form-input" id="prodPrice" type="number" placeholder="Ej: 18000"/></div>
+    <div class="form-group"><label class="form-label">Emoji</label><input class="form-input" id="prodEmoji" placeholder="Ej: 🍔"/></div>
+    <div class="form-actions">
+      <button class="btn-secondary" onclick="closeProdForm()">Cancelar</button>
+      <button class="btn-primary" onclick="saveProduct()">Guardar</button>
+    </div>
+  </div>
+</div>
+
+<!-- DOMI FORM -->
+<div class="form-overlay" id="domiFormOverlay">
+  <div class="form-modal">
+    <div class="form-title">Agregar domiciliario</div>
+    <input type="hidden" id="domiId"/>
+    <div class="form-group"><label class="form-label">Nombre *</label><input class="form-input" id="domiName" placeholder="Ej: Carlos Martínez"/></div>
+    <div class="form-group"><label class="form-label">WhatsApp (con código país) *</label><input class="form-input" id="domiWa" placeholder="573001234567"/></div>
+    <div class="form-actions">
+      <button class="btn-secondary" onclick="closeDomiForm()">Cancelar</button>
+      <button class="btn-primary" onclick="saveDomi()">Guardar</button>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+const SUPA_URL='https://owaibmvjlifymqgrgoun.supabase.co';
+const SUPA_KEY='sb_publishable_5sxajECq-0f2_OzozNwWgQ_LWTzxYVu';
+const {createClient}=supabase;
+const db=createClient(SUPA_URL,SUPA_KEY);
+
+const CREDS={user:'admin',pass:'pidoya2024'};
+
+function doLogin(){
+  const u=document.getElementById('loginUser').value;
+  const p=document.getElementById('loginPass').value;
+  const saved=JSON.parse(localStorage.getItem('pidoya_creds')||JSON.stringify(CREDS));
+  if(u===saved.user&&p===saved.pass){
+    localStorage.setItem('pidoya_session','1');
+    showAdmin();
+  }else{
+    document.getElementById('loginErr').textContent='Usuario o contraseña incorrectos';
+  }
+}
+function logout(){localStorage.removeItem('pidoya_session');location.reload();}
+document.getElementById('loginPass').onkeydown=e=>{if(e.key==='Enter')doLogin();};
+
+document.getElementById('tabs').onclick=e=>{
+  const tab=e.target.closest('.tab');
+  if(!tab)return;
+  document.querySelectorAll('.tab').forEach(t=>t.classList.remove('on'));
+  tab.classList.add('on');
+  document.querySelectorAll('[id^="tab-"]').forEach(s=>s.style.display='none');
+  document.getElementById('tab-'+tab.dataset.tab).style.display='';
+  if(tab.dataset.tab==='restaurants')loadRestList();
+  if(tab.dataset.tab==='domis')loadDomiList();
+  if(tab.dataset.tab==='dashboard')loadDashboard();
+};
+
+async function showAdmin(){
+  document.getElementById('loginScreen').style.display='none';
+  document.getElementById('adminPanel').classList.add('show');
+  document.getElementById('platformUrl').textContent=location.origin+'/index.html';
+  await loadDashboard();
+}
+
+async function loadDashboard(){
+  const [{data:rests},{data:prods},{data:domis}]=await Promise.all([
+    db.from('restaurants').select('id,open'),
+    db.from('products').select('id'),
+    db.from('domiciliarios').select('id'),
+  ]);
+  document.getElementById('statRests').textContent=(rests||[]).filter(r=>r.open).length;
+  document.getElementById('statProds').textContent=(prods||[]).length;
+  document.getElementById('statDomis').textContent=(domis||[]).length;
+}
+
+function copyLink(){navigator.clipboard.writeText(location.origin+'/index.html');showToast('✅ Link copiado');}
+function shareWa(){
+  const msg='🛵 *PidoYa Valledupar*\nPide tu domicilio aquí:\n'+location.origin+'/index.html';
+  window.open('https://wa.me/?text='+encodeURIComponent(msg),'_blank');
+}
+
+// ── RESTAURANTS ───────────────────────────────────────────────
+async function loadRestList(){
+  document.getElementById('restList').innerHTML='<div class="loading">Cargando…</div>';
+  const {data:rests}=await db.from('restaurants').select('*').order('created_at');
+  const {data:prods}=await db.from('products').select('*');
+  if(!rests||!rests.length){document.getElementById('restList').innerHTML='<div class="loading">Sin restaurantes. ¡Agrega el primero!</div>';return;}
+  document.getElementById('restList').innerHTML=rests.map(r=>{
+    const ps=(prods||[]).filter(p=>p.restaurant_id===r.id);
+    return `<div class="item-card">
+      <div class="item-card-header">
+        <div><div class="item-card-name">${r.emoji||'🍽️'} ${r.name}</div><div class="item-card-sub">${r.type||''} · ${r.delivery_time||''}</div></div>
+        <div style="display:flex;align-items:center;gap:10px;">
+          <label class="toggle-switch" title="${r.open?'Abierto':'Cerrado'}">
+            <input type="checkbox" ${r.open?'checked':''} onchange="toggleRest('${r.id}',this.checked)"/>
+            <span class="slider"></span>
+          </label>
+          <button class="btn-sm btn-edit" onclick="openRestForm('${r.id}')">✏️</button>
+          <button class="btn-danger" onclick="deleteRest('${r.id}')">🗑️</button>
+        </div>
+      </div>
+      <div style="font-size:.82rem;color:var(--muted);margin-bottom:10px;">${r.description||''}</div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px;">
+        ${r.contact_whatsapp ? `<a href="https://wa.me/${r.contact_whatsapp}" target="_blank" style="display:inline-flex;align-items:center;gap:6px;background:rgba(37,211,102,.15);color:#25D366;border:1px solid rgba(37,211,102,.3);border-radius:8px;padding:6px 12px;font-size:.8rem;text-decoration:none;font-weight:600;">📞 Contactar restaurante</a>` : ''}
+        ${r.menu_link ? `<a href="${r.menu_link}" target="_blank" style="display:inline-flex;align-items:center;gap:6px;background:rgba(255,59,48,.1);color:#FF3B30;border:1px solid rgba(255,59,48,.3);border-radius:8px;padding:6px 12px;font-size:.8rem;text-decoration:none;font-weight:600;">🔗 Ver menú</a>` : ''}
+      </div>
+      <div style="font-family:'Syne',sans-serif;font-weight:600;font-size:.85rem;margin-bottom:8px;">Productos (${ps.length})</div>
+      <div class="prod-list">${ps.map(p=>`
+        <div class="prod-item">
+          <div class="prod-emoji">${p.emoji||'🍽️'}</div>
+          <div class="prod-item-info"><div class="prod-item-name">${p.name}</div><div class="prod-item-price">$${Math.round(p.price).toLocaleString('es-CO')}</div></div>
+          <div style="display:flex;gap:6px;">
+            <button class="btn-sm btn-edit" onclick="openProdForm('${r.id}','${p.id}')">✏️</button>
+            <button class="btn-danger" onclick="deleteProd('${p.id}')">🗑️</button>
+          </div>
+        </div>`).join('')}
+      </div>
+      <button class="btn-sm btn-edit" style="width:100%;margin-top:12px;padding:10px;" onclick="openProdForm('${r.id}')">+ Agregar producto</button>
+    </div>`;
+  }).join('');
+}
+
+async function toggleRest(id,val){
+  await db.from('restaurants').update({open:val}).eq('id',id);
+  showToast(val?'✅ Restaurante abierto':'🔴 Restaurante cerrado');
+  loadDashboard();
+}
+
+async function deleteRest(id){
+  if(!confirm('¿Eliminar este restaurante y todos sus productos?'))return;
+  await db.from('products').delete().eq('restaurant_id',id);
+  await db.from('restaurants').delete().eq('id',id);
+  loadRestList();loadDashboard();showToast('🗑️ Eliminado');
+}
+
+async function openRestForm(id){
+  const overlay=document.getElementById('restFormOverlay');
+  if(id){
+    const {data:r}=await db.from('restaurants').select('*').eq('id',id).single();
+    document.getElementById('restFormTitle').textContent='Editar restaurante';
+    document.getElementById('restId').value=r.id;
+    document.getElementById('restName').value=r.name||'';
+    document.getElementById('restType').value=r.type||'';
+    document.getElementById('restEmoji').value=r.emoji||'';
+    document.getElementById('restDesc').value=r.description||'';
+    document.getElementById('restTime').value=r.delivery_time||'';
+    document.getElementById('restWa').value=r.whatsapp||'';
+    document.getElementById('restContact').value=r.contact_whatsapp||'';
+    document.getElementById('restMenuLink').value=r.menu_link||'';
+    document.getElementById('restFeatured').checked=r.featured||false;
+  }else{
+    document.getElementById('restFormTitle').textContent='Agregar restaurante';
+    document.getElementById('restId').value='';
+    ['restName','restType','restEmoji','restDesc','restTime','restWa','restContact','restMenuLink'].forEach(i=>document.getElementById(i).value='');
+    document.getElementById('restFeatured').checked=false;
+  }
+  overlay.classList.add('open');
+}
+function closeRestForm(){document.getElementById('restFormOverlay').classList.remove('open');}
+
+async function saveRestaurant(){
+  const name=document.getElementById('restName').value.trim();
+  if(!name){showToast('⚠️ El nombre es obligatorio','err');return;}
+  const id=document.getElementById('restId').value;
+  const obj={name,type:document.getElementById('restType').value||'General',emoji:document.getElementById('restEmoji').value||'🍽️',description:document.getElementById('restDesc').value||'',delivery_time:document.getElementById('restTime').value||'30-45 min',whatsapp:document.getElementById('restWa').value.replace(/\D/g,'')||'',contact_whatsapp:document.getElementById('restContact').value.replace(/\D/g,'')||'',menu_link:document.getElementById('restMenuLink').value.trim()||'',featured:document.getElementById('restFeatured').checked,open:true};
+  if(id)await db.from('restaurants').update(obj).eq('id',id);
+  else await db.from('restaurants').insert(obj);
+  closeRestForm();loadRestList();loadDashboard();showToast('✅ Restaurante guardado');
+}
+
+async function openProdForm(restId,prodId){
+  document.getElementById('prodRestId').value=restId;
+  if(prodId){
+    const {data:p}=await db.from('products').select('*').eq('id',prodId).single();
+    document.getElementById('prodId').value=p.id;
+    document.getElementById('prodName').value=p.name||'';
+    document.getElementById('prodDesc').value=p.description||'';
+    document.getElementById('prodPrice').value=p.price||'';
+    document.getElementById('prodEmoji').value=p.emoji||'';
+  }else{
+    document.getElementById('prodId').value='';
+    ['prodName','prodDesc','prodPrice','prodEmoji'].forEach(i=>document.getElementById(i).value='');
+  }
+  document.getElementById('prodFormOverlay').classList.add('open');
+}
+function closeProdForm(){document.getElementById('prodFormOverlay').classList.remove('open');}
+
+async function saveProduct(){
+  const name=document.getElementById('prodName').value.trim();
+  const price=parseFloat(document.getElementById('prodPrice').value);
+  if(!name||!price){showToast('⚠️ Nombre y precio son obligatorios','err');return;}
+  const id=document.getElementById('prodId').value;
+  const obj={restaurant_id:document.getElementById('prodRestId').value,name,description:document.getElementById('prodDesc').value||'',price,emoji:document.getElementById('prodEmoji').value||'🍽️'};
+  if(id)await db.from('products').update(obj).eq('id',id);
+  else await db.from('products').insert(obj);
+  closeProdForm();loadRestList();loadDashboard();showToast('✅ Producto guardado');
+}
+
+async function deleteProd(id){
+  if(!confirm('¿Eliminar este producto?'))return;
+  await db.from('products').delete().eq('id',id);
+  loadRestList();showToast('🗑️ Producto eliminado');
+}
+
+// ── DOMICILIARIOS ─────────────────────────────────────────────
+async function loadDomiList(){
+  const {data}=await db.from('domiciliarios').select('*').order('created_at');
+  const list=data||[];
+  document.getElementById('domiList').innerHTML=list.length
+    ?list.map(d=>`<div class="domi-card"><div class="domi-info"><div class="name">🛵 ${d.name}</div><div class="num">📱 +${d.whatsapp}</div></div><div style="display:flex;gap:8px;"><button class="btn-sm btn-edit" onclick="openDomiForm('${d.id}')">✏️</button><button class="btn-danger" onclick="deleteDomi('${d.id}')">🗑️</button></div></div>`).join('')
+    :'<div class="loading">Sin domiciliarios. ¡Agrega el primero!</div>';
+}
+
+async function openDomiForm(id){
+  if(id){
+    const {data:d}=await db.from('domiciliarios').select('*').eq('id',id).single();
+    document.getElementById('domiId').value=d.id;
+    document.getElementById('domiName').value=d.name||'';
+    document.getElementById('domiWa').value=d.whatsapp||'';
+  }else{
+    document.getElementById('domiId').value='';
+    document.getElementById('domiName').value='';
+    document.getElementById('domiWa').value='';
+  }
+  document.getElementById('domiFormOverlay').classList.add('open');
+}
+function closeDomiForm(){document.getElementById('domiFormOverlay').classList.remove('open');}
+
+async function saveDomi(){
+  const name=document.getElementById('domiName').value.trim();
+  const wa=document.getElementById('domiWa').value.replace(/\D/g,'');
+  if(!name||!wa){showToast('⚠️ Nombre y WhatsApp obligatorios','err');return;}
+  const id=document.getElementById('domiId').value;
+  const obj={name,whatsapp:wa};
+  if(id)await db.from('domiciliarios').update(obj).eq('id',id);
+  else await db.from('domiciliarios').insert(obj);
+  closeDomiForm();loadDomiList();loadDashboard();showToast('✅ Domiciliario guardado');
+}
+
+async function deleteDomi(id){
+  if(!confirm('¿Eliminar este domiciliario?'))return;
+  await db.from('domiciliarios').delete().eq('id',id);
+  loadDomiList();showToast('🗑️ Eliminado');
+}
+
+function showToast(msg,type='ok'){
+  const t=document.getElementById('toast');
+  t.textContent=msg;t.style.background=type==='err'?'#FF3B30':'#30D158';
+  t.classList.add('show');setTimeout(()=>t.classList.remove('show'),2500);
+}
+
+if(localStorage.getItem('pidoya_session')==='1')showAdmin();
+</script>
+</body>
+</html>
